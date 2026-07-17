@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="description" content="3-axis magnetometer display with outside-in green fill ring. Live sensor where browsers allow; identical UI to the Expo Mag Meter app." />
+  <title>Mag Meter</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mag Meter" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-512.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0b1220;
+      color: #f8fafc;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      padding-top: max(24px, env(safe-area-inset-top));
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+    }
+
+    .title {
+      font-size: 32px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #f8fafc;
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: #94a3b8;
+      margin-bottom: 20px;
+    }
+
+    .ring-wrap {
+      width: 220px;
+      height: 220px;
+      margin-bottom: 22px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-wrap svg {
+      display: block;
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .ring-percent {
+      color: #ffffff;
+      font-size: 36px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ring-delta {
+      color: #ef4444;
+      font-size: 14px;
+      margin-top: 2px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 360px;
+      background: #111827;
+      border-radius: 16px;
+      padding: 16px 22px;
+      border: 1px solid #1f2937;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+    }
+
+    .label {
+      color: #94a3b8;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .value {
+      color: #ffffff;
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .value.emphasize {
+      color: #7dd3fc;
+    }
+
+    .divider {
+      height: 1px;
+      background: #1f2937;
+      margin: 6px 0;
+    }
+
+    button {
+      margin-top: 16px;
+      padding: 12px 20px;
+      border-radius: 10px;
+      background: #1f2937;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    button:active {
+      opacity: 0.85;
+    }
+
+    button.secondary {
+      background: transparent;
+      margin-top: 10px;
+    }
+
+    .error {
+      color: #f87171;
+      font-size: 16px;
+      text-align: center;
+      margin-bottom: 16px;
+      max-width: 360px;
+      line-height: 1.4;
+    }
+
+    .muted {
+      color: #94a3b8;
+      font-size: 16px;
+      margin-bottom: 16px;
+    }
+
+    .hint {
+      color: #64748b;
+      font-size: 13px;
+      text-align: center;
+      margin-top: 20px;
+      line-height: 18px;
+      max-width: 320px;
+    }
+
+    .main {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    .main.visible {
+      display: flex;
+    }
+
+    #status {
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1 class="title">Mag Meter</h1>
+  <p class="subtitle">3-axis magnetometer (µT)</p>
+
+  <div id="status" class="muted">Starting sensor…</div>
+
+  <div id="main" class="main">
+    <div class="ring-wrap">
+      <svg id="ring" width="220" height="220" viewBox="0 0 220 220" aria-hidden="true">
+        <circle cx="110" cy="110" r="96" stroke="#1f2937" stroke-width="3" fill="none" />
+        <circle
+          id="fillCircle"
+          cx="110"
+          cy="110"
+          r="96"
+          stroke="#22c55e"
+          stroke-width="3"
+          fill="none"
+          stroke-linecap="butt"
+        />
+      </svg>
+      <div class="ring-center">
+        <div id="percent" class="ring-percent">0%</div>
+        <div id="delta" class="ring-delta">+0.0 µT</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <span class="label">X</span>
+        <span id="vx" class="value">0.00</span>
+      </div>
+      <div class="row">
+        <span class="label">Y</span>
+        <span id="vy" class="value">0.00</span>
+      </div>
+      <div class="row">
+        <span class="label">Z</span>
+        <span id="vz" class="value">0.00</span>
+      </div>
+      <div class="divider"></div>
+      <div class="row">
+        <span class="label">Total</span>
+        <span id="vtotal" class="value emphasize">0.00</span>
+      </div>
+      <div class="row">
+        <span class="label">Baseline</span>
+        <span id="vbase" class="value">0.00</span>
+      </div>
+    </div>
+
+    <button type="button" id="resetBtn">Reset baseline</button>
+  </div>
+
+  <p class="hint">
+    Empty circle at rest. Bring metal closer and green fills from the outside in.
+    Reset baseline when the phone is away from metal.
+  </p>
+
+  <script>
+    const FULL_SCALE_UT = 80;
+    const OUTER_R = 96;
+
+    const el = {
+      status: document.getElementById("status"),
+      main: document.getElementById("main"),
+      fillCircle: document.getElementById("fillCircle"),
+      percent: document.getElementById("percent"),
+      delta: document.getElementById("delta"),
+      vx: document.getElementById("vx"),
+      vy: document.getElementById("vy"),
+      vz: document.getElementById("vz"),
+      vtotal: document.getElementById("vtotal"),
+      vbase: document.getElementById("vbase"),
+      resetBtn: document.getElementById("resetBtn"),
+    };
+
+    let baseline = null;
+    const samples = [];
+    let lastTotal = 0;
+
+    function magnitude(x, y, z) {
+      return Math.sqrt(x * x + y * y + z * z);
+    }
+
+    function clamp(n, min, max) {
+      return Math.min(max, Math.max(min, n));
+    }
+
+    function updateBaseline(total) {
+      if (baseline === null) {
+        samples.push(total);
+        if (samples.length >= 20) {
+          baseline = Math.min(...samples);
+        }
+      } else if (total < baseline - 1) {
+        baseline = total;
+      }
+    }
+
+    function render(x, y, z) {
+      const total = magnitude(x, y, z);
+      lastTotal = total;
+      updateBaseline(total);
+
+      const base = baseline ?? total;
+      const excess = Math.max(0, total - base);
+      const fill = clamp(excess / FULL_SCALE_UT, 0, 1);
+
+      const strokeWidth = Math.max(3, fill * OUTER_R);
+      const strokeRadius = OUTER_R - strokeWidth / 2;
+
+      el.fillCircle.setAttribute("r", String(strokeRadius));
+      el.fillCircle.setAttribute("stroke-width", String(strokeWidth));
+
+      el.percent.textContent = Math.round(fill * 100) + "%";
+      el.delta.textContent = "+" + excess.toFixed(1) + " µT";
+      el.vx.textContent = x.toFixed(2);
+      el.vy.textContent = y.toFixed(2);
+      el.vz.textContent = z.toFixed(2);
+      el.vtotal.textContent = total.toFixed(2);
+      el.vbase.textContent = base.toFixed(2);
+    }
+
+    function showMain() {
+      el.status.style.display = "none";
+      el.main.classList.add("visible");
+    }
+
+    function showError(msg) {
+      el.status.className = "error";
+      el.status.innerHTML = msg;
+      el.status.style.display = "block";
+      el.main.classList.remove("visible");
+    }
+
+    el.resetBtn.addEventListener("click", () => {
+      baseline = lastTotal;
+      samples.length = 0;
+      el.vbase.textContent = baseline.toFixed(2);
+    });
+
+    async function startMagnetometer() {
+      if (!("Magnetometer" in window)) {
+        showError(
+          "Magnetometer API not available in this browser.<br><br>" +
+          "Safari / iPhone: not supported.<br>" +
+          "Some Chromium Android browsers may work (HTTPS + permission).<br><br>" +
+          "Use the Expo Mag Meter app for live readings on iPhone."
+        );
+        return;
+      }
+
+      try {
+        const permission = await navigator.permissions.query({
+          name: "magnetometer",
+        }).catch(() => null);
+
+        if (permission && permission.state === "denied") {
+          showError("Magnetometer permission denied.");
+          return;
+        }
+
+        const sensor = new Magnetometer({ frequency: 20 });
+
+        sensor.addEventListener("reading", () => {
+          render(sensor.x, sensor.y, sensor.z);
+        });
+
+        sensor.addEventListener("error", (e) => {
+          showError(
+            "Magnetometer error: " +
+            (e.error && e.error.message ? e.error.message : "unknown")
+          );
+        });
+
+        sensor.start();
+        showMain();
+        render(0, 0, 0);
+      } catch (err) {
+        showError(
+          "Failed to start magnetometer: " +
+          (err && err.message ? err.message : String(err)) +
+          "<br><br>Requires HTTPS and browser support. Not available on iOS Safari."
+        );
+      }
+    }
+
+    startMagnetometer();
+  </script>
+</body>
+</html>
